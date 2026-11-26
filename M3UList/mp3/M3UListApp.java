@@ -7,12 +7,17 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLConnection;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -23,8 +28,6 @@ import java.util.TreeMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SSLContext;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JFileChooser;
@@ -37,19 +40,22 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 
 import org.jaudiotagger.audio.AudioFile;
 import org.jaudiotagger.audio.AudioFileIO;
-import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
 import org.jaudiotagger.tag.FieldKey;
 import org.jaudiotagger.tag.Tag;
 import org.jaudiotagger.tag.datatype.Artwork;
 
+import com.google.gson.Gson;
+import com.google.gson.internal.LinkedTreeMap;
 import com.mpatric.mp3agic.ID3v2;
 import com.mpatric.mp3agic.Mp3File;
 
 public class M3UListApp {
 
 	static Logger logger = Logger.getLogger("mp3.M3UListApp");
-	static String rootAdres = "https://api.lyrics.ovh";
+	static String lrclibAdres = "https://lrclib.net", contentLRC, resimDosyaAdi;
 	static Boolean sozAdresiAcik = null;
+	static Gson gson = new Gson();
+	static File resimDosya = null;
 
 	public static void main(String[] args) {
 		File[] roots = File.listRoots();
@@ -60,7 +66,8 @@ public class M3UListApp {
 				rootStr = root.getPath();
 
 		}
-
+		System.setProperty("https.protocols", "TLSv1.2");
+		System.setProperty("jdk.tls.client.protocols", "TLSv1.2");
 		Logger.getLogger("com.mpatric.mp3agic").setLevel(Level.OFF);
 		Logger.getLogger("org.jaudiotagger").setLevel(Level.OFF);
 		final JFrame myFrame = new JFrame();
@@ -77,6 +84,7 @@ public class M3UListApp {
 		final JLabel baslik = new JLabel("Dosya Kontrol");
 		final JTextArea textArea = new JTextArea();
 		final JScrollPane scrollPane = new JScrollPane(textArea);
+
 		baslik.setBounds(100, 50, 150, 40);
 		dosyaKontrol.setBounds(300, 50, 40, 40);
 		scrollPane.setBounds(100, 100, 650, 400);
@@ -143,10 +151,12 @@ public class M3UListApp {
 				if (actionCommand.equals(JFileChooser.APPROVE_SELECTION)) {
 					System.setProperty("https.protocols", "TLSv1.2,TLSv1.1,TLSv1");
 					try {
-						SSLImport.getCertificateInputStream(rootAdres);
+						SSLImport.getCertificateInputStream(lrclibAdres);
+
 					} catch (Exception e1) {
 						sozAdresiAcik = false;
 					}
+
 					File file = chooser1.getSelectedFile();
 					mp3KontrolEt(file, sb);
 					if (sb.length() > 0) {
@@ -223,6 +233,12 @@ public class M3UListApp {
 											if (tag != null) {
 												String sarkiAdi = tag.getFirst(FieldKey.TITLE);
 												String sanatci = tag.getFirst(FieldKey.ARTIST);
+												// String album =
+												// tag.getFirst(FieldKey.ALBUM);
+												// String yil =
+												// tag.getFirst(FieldKey.YEAR);
+												// String janr =
+												// tag.getFirst(FieldKey.GENRE);
 												dosyaAdi = sanatci + " - " + sarkiAdi;
 											}
 										} catch (Exception e1) {
@@ -279,7 +295,7 @@ public class M3UListApp {
 								int sira = 0;
 								maxAdet = 0;
 
-								System.out.println("İşlem Adet : " + islemAdet + " " + new Date() + "\n");
+								System.out.println("işlem Adet : " + islemAdet + " " + new Date() + "\n");
 
 								for (Liste liste : listOrj) {
 									liste.setNumValue(sira);
@@ -382,7 +398,9 @@ public class M3UListApp {
 														if (!solistOnceki.equals(solist)) {
 															guncellendi = true;
 															Liste listeStart = listOrj.get(startIndex), listeOnceki = listOrj.get(oncekiSira);
-															// System.out.println(listeStart.getId() + " " + listeOnceki.getId());
+															// System.out.println(listeStart.getId()
+															// + " " +
+															// listeOnceki.getId());
 															listOrj.set(startIndex, listeOnceki);
 															listOrj.set(oncekiSira, listeStart);
 															solistMap.put(oncekiSira, solistOnceki);
@@ -433,7 +451,7 @@ public class M3UListApp {
 									devam = false;
 							} catch (Exception e2) {
 								e2.printStackTrace();
-								System.err.println("İşlem Adet : " + islemAdet + " " + new Date() + "\n" + e2);
+								System.err.println("işlem Adet : " + islemAdet + " " + new Date() + "\n" + e2);
 							}
 							if (degisti == false || farkVar || islemAdet > 50) {
 								sb = new StringBuffer();
@@ -444,7 +462,8 @@ public class M3UListApp {
 									sb.append(ilkSatir + "\n");
 								for (Liste listeSon : listOrj) {
 									String str = (String) listeSon.getId();
-									// System.out.println(listeSon.getNumValue() + " -->" + str);
+									// System.out.println(listeSon.getNumValue()
+									// + " -->" + str);
 									if (!strList.contains(str)) {
 										strList.add(str);
 										if (str.trim().length() > 0) {
@@ -498,40 +517,192 @@ public class M3UListApp {
 	}
 
 	/**
-	 * @param artist
-	 * @param title
+	 * @param searchTerm
+	 * @param albumAdi
 	 * @return
+	 * @throws Exception
 	 */
-	protected static String searchLyricsOnline(String artist, String title) {
-		StringBuilder content = new StringBuilder();
-		try {
-			String characterEncoding = StandardCharsets.UTF_8.toString();
-			SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
-			sslContext.init(null, null, new java.security.SecureRandom());
-			HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.getSocketFactory());
-			String adres = String.format(rootAdres + "/v1/%s/%s", URLEncoder.encode(artist, characterEncoding), URLEncoder.encode(title, characterEncoding));
-			URL url = new URL(adres);
+	private static String fetchCoverUrlFromItunes(String searchTerm, String albumAdi) throws Exception {
+		String coverUrl = null;
+		String apiUrl = "https://api.deezer.com/search?q=" + URLEncoder.encode(searchTerm, StandardCharsets.UTF_8.name());
+		URL url = new URL(apiUrl);
+		HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+		conn.setRequestMethod("GET");
+		conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+		conn.setConnectTimeout(5000);
+		conn.setReadTimeout(5000);
 
-			HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-			connection.setRequestMethod("GET");
-
-			int responseCode = connection.getResponseCode();
-			System.out.println("Response Code: " + responseCode);
-			if (sozAdresiAcik == null)
-				sozAdresiAcik = true;
-			BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
-			String inputLine;
-
-			while ((inputLine = in.readLine()) != null) {
-				content.append(inputLine);
+		StringBuilder response = new StringBuilder();
+		try (BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+			String line;
+			while ((line = in.readLine()) != null) {
+				response.append(line);
 			}
-			in.close();
-			connection.disconnect();
-		} catch (Exception e) {
-			sozAdresiAcik = false;
 		}
 
-		return content.toString();
+		// JSON yanıtından artworkUrl100 alanını çek ve 600x600 yüksek çözünürlüğe çevir
+		LinkedHashMap<String, Object> map = gson.fromJson(response.toString(), LinkedHashMap.class);
+		if (map != null && map.containsKey("data")) {
+			List<LinkedTreeMap> list = (ArrayList<LinkedTreeMap>) map.get("data");
+			for (Iterator iterator = list.iterator(); iterator.hasNext();) {
+				LinkedTreeMap linkedHashMap = (LinkedTreeMap) iterator.next();
+				if (linkedHashMap.containsKey("album")) {
+					LinkedTreeMap albumMap = (LinkedTreeMap) linkedHashMap.get("album");
+					String title = albumMap.containsKey("title") ? (String) albumMap.get("title") : null;
+					if (title != null && title.equals(albumAdi)) {
+						if (albumMap.containsKey("cover_medium")) {
+							coverUrl = (String) albumMap.get("cover_medium");
+							break;
+						} else if (albumMap.containsKey("cover_small")) {
+							coverUrl = (String) albumMap.get("cover_small");
+							break;
+						} else if (albumMap.containsKey("cover_big")) {
+							coverUrl = (String) albumMap.get("cover_big");
+							break;
+						}
+					}
+
+				}
+
+			}
+
+		}
+
+		return coverUrl;
+	}
+
+	/**
+	 * @param imageUrl
+	 * @param savePath
+	 * @throws Exception
+	 */
+	private static void downloadImage(String imageUrl, String savePath) throws Exception {
+		URL url = new URL(imageUrl);
+		URLConnection conn = url.openConnection();
+		conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+		conn.setConnectTimeout(5000);
+		conn.setReadTimeout(5000);
+
+		try (InputStream in = conn.getInputStream()) {
+			Files.copy(in, Paths.get(savePath), StandardCopyOption.REPLACE_EXISTING);
+		}
+	}
+
+	/**
+	 * @param text
+	 * @return
+	 */
+	private static String fixEncoding(String text) {
+		if (text == null || text.isEmpty()) {
+			return "";
+		}
+		// Metin ISO-8859-1 sınırları içindeyse ve bozuk UTF-8 bayt dizisi içeriyorsa düzelt
+		byte[] isoBytes = text.getBytes(StandardCharsets.ISO_8859_1);
+		String reconstructed = new String(isoBytes, StandardCharsets.UTF_8);
+
+		// Eğer ISO-8859-1 -> UTF-8 dönüşümü bozuk karakter () üretmediyse ve orijinalden farklıysa düzeltilmiş halini döndür
+		if (!reconstructed.contains("\uFFFD") && !reconstructed.equals(text)) {
+			// text = reconstructed;
+		}
+
+		return text;
+	}
+
+	/**
+	 * @param dosyaAdi
+	 * @param sanatci
+	 * @param sarkiAdi
+	 * @return
+	 */
+	private static HashMap<FieldKey, String> getSongUrl(String dosyaAdi, String sanatci, String sarkiAdi) {
+		HashMap<FieldKey, String> fieldGuncelleMap = null;
+		String urlStr = "", encoding = "UTF-8", albumName = null;
+		try {
+			urlStr = lrclibAdres + "/api/get" + "?artist_name=" + java.net.URLEncoder.encode(sanatci.trim(), encoding) + "&track_name=" + java.net.URLEncoder.encode(sarkiAdi.trim(), encoding);
+			java.net.URL url = new java.net.URL(urlStr);
+			java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+			conn.setRequestMethod("GET");
+			conn.setRequestProperty("User-Agent", "M3UListApp/1.0");
+			conn.setRequestProperty("Accept", "application/json");
+			conn.setConnectTimeout(15000);
+			conn.setReadTimeout(20000);
+			if (conn.getResponseCode() == 200) {
+				java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
+				StringBuilder response = new StringBuilder();
+				String inputLine;
+				while ((inputLine = in.readLine()) != null) {
+					response.append(inputLine);
+				}
+				in.close();
+				LinkedHashMap<String, String> map = gson.fromJson(response.toString(), LinkedHashMap.class);
+				if (map != null) {
+					fieldGuncelleMap = new HashMap<FieldKey, String>();
+					if (map.containsKey("albumName")) {
+						albumName = fixEncoding(map.get("albumName"));
+						if (albumName != null)
+							fieldGuncelleMap.put(FieldKey.ALBUM, albumName.replaceAll("  ", " ").trim());
+					}
+					if (map.containsKey("syncedLyrics")) {
+						contentLRC = map.get("syncedLyrics");
+						if (contentLRC != null)
+							contentLRC = contentLRC.replaceAll("  ", " ").trim();
+
+					}
+					if (map.containsKey("plainLyrics")) {
+						String plainLyrics = map.get("plainLyrics");
+						if (plainLyrics != null)
+							fieldGuncelleMap.put(FieldKey.LYRICS, plainLyrics.replaceAll("  ", " ").trim());
+						else
+							System.out.println(dosyaAdi.trim() + " sözleri yok!");
+					}
+
+					map = null;
+				}
+			}
+		} catch (Exception e) {
+			System.err.println(urlStr + "\n" + (e.getMessage() != null ? e.getMessage() : "Hata oluştu!"));
+		}
+
+		return fieldGuncelleMap;
+
+	}
+
+	/**
+	 * @param inputFilePath
+	 * @param outputFilePath
+	 *            setx /M PATH "%PATH%;C:\Program Files\Wondershare\UniConverter"
+	 */
+	private static void convertToMp3(String inputFilePath, String outputFilePath) {
+		// FFmpeg komutunu argüman dizisi olarak hazırlıyoruz
+		ProcessBuilder processBuilder = new ProcessBuilder("C:\\Program Files\\Wondershare\\UniConverter\\ffmpeg.exe", "-i", inputFilePath, "-codec:a", "libmp3lame", "-qscale:a", "2", outputFilePath);
+
+		// Hata akışını standart çıktı ile birleştiriyoruz (Java 7 destekler)
+		processBuilder.redirectErrorStream(true);
+
+		try {
+			// İşlemi başlat
+			Process process = processBuilder.start();
+
+			// Java 7'nin "try-with-resources" özelliği ile akışı güvenli bir
+			// şekilde kapatıyoruz
+			try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), "UTF-8"))) {
+				String line = null;
+				while ((line = reader.readLine()) != null) {
+					System.out.println("FFmpeg : " + line);
+				}
+			}
+
+			// İşlemin tamamlanmasını bekle ve çıkış kodunu al
+			int exitCode = process.waitFor();
+			if (exitCode == 0) {
+				System.out.println("Başarılı! MP3 dosyası oluşturuldu: " + outputFilePath);
+			} else {
+				System.err.println("Dönüştürme başarısız oldu. Çıkış kodu: " + exitCode);
+			}
+
+		} catch (Exception e) {
+			System.err.println("G/Ç Hatası. FFmpeg bilgisayarınızda kurulu ve PATH'e ekli mi? Detay: " + e.getMessage());
+		}
 	}
 
 	/**
@@ -547,57 +718,95 @@ public class M3UListApp {
 
 			for (int i = 0; i < dosyalar.length; i++) {
 				File mp3File = dosyalar[i];
+				contentLRC = null;
 				if (mp3File.isDirectory()) {
 					mp3KontrolEt(mp3File, sb);
 				} else if (mp3File.isFile() && mp3File.getName().toLowerCase().endsWith(".mp3")) {
 					String line = mp3File.getAbsolutePath();
 					String oldStr = line;
 					if (line.indexOf(" .") > 0 || line.indexOf("  ") > 0 || (line.indexOf("-") > 0 && line.indexOf("-") == line.lastIndexOf("-"))) {
-						if (line.indexOf(" .") > 0) {
-							line = Util.replaceAllManuel(oldStr, " .", ".");
-							// System.err.println(line + " bo�luk at");
-						}
-
 						if (line.indexOf("-") > 0 && line.indexOf("-") == line.lastIndexOf("-"))
 							line = line.replaceAll("-", " - ");
 						while (line.indexOf("  ") > 0)
 							line = line.replaceAll("  ", " ");
+						if (line.indexOf(" .") > 0)
+							line = Util.replaceAllManuel(line, " .", ".");
 						if (line.equals(oldStr) == false) {
 							System.err.println(mp3File.getAbsolutePath() + " boşluk " + line + " düzenlendi!");
 							mp3File.renameTo(new File(line));
 							mp3File = new File(line);
+							oldStr = line;
 						}
 					}
-
+					resimDosya = null;
+					boolean dosyaVar = false;
 					String dosyaAdi = "";
 					String mp3Adi = mp3File.getName();
 					mp3Adi = mp3Adi.substring(0, mp3Adi.lastIndexOf("."));
 					AudioFile audioFile = null;
 					String sarkiAdi = "";
 					String sanatci = "";
+					String albumAdi = "";
 					String[] dizi = mp3Adi.split("-");
 					try {
 						fieldGuncelleMap.clear();
 						audioFile = AudioFileIO.read(mp3File);
-						Tag tag = audioFile.getTag();
+					} catch (Exception e) {
+						audioFile = null;
+					}
+					ID3v2 id3v2Tag = null;
+					Mp3File mp3file = null;
+					try {
+						mp3file = new Mp3File(mp3File.getAbsolutePath(), 8192, false);
+						if (mp3file.hasId3v2Tag())
+							id3v2Tag = mp3file.getId3v2Tag();
+					} catch (Exception e) {
+						// TODO: handle exception
+					}
+					try {
+						if (audioFile == null) {
+							String newStr = oldStr.substring(0, oldStr.lastIndexOf(".")) + "_new.mp3";
+							convertToMp3(oldStr, newStr);
+							File yeniDosya = new File(newStr);
+							if (yeniDosya.exists()) {
+								if (mp3File.delete()) {
+									if (yeniDosya.renameTo(mp3File)) {
+										audioFile = AudioFileIO.read(mp3File);
+									}
+
+								}
+							}
+						}
+					} catch (Exception e) {
+					}
+
+					try {
+						Tag tag = audioFile != null ? audioFile.getTag() : null;
 						if (tag != null) {
 							List<Artwork> list = tag.getArtworkList();
 							if (list != null && list.isEmpty())
 								list = null;
+							sarkiAdi = fixEncoding(tag.getFirst(FieldKey.TITLE));
+							sanatci = fixEncoding(tag.getFirst(FieldKey.ARTIST));
+							albumAdi = fixEncoding(tag.getFirst(FieldKey.ALBUM));
 
-							sarkiAdi = tag.getFirst(FieldKey.TITLE);
-							sanatci = tag.getFirst(FieldKey.ARTIST);
-							for (int j = 0; j < alanlar.length; j++) {
-								FieldKey alan = alanlar[j];
+							for (FieldKey alan : alanlar) {
 								String deger = null;
+								if (alan.equals(FieldKey.COVER_ART))
+									continue;
 								try {
 									deger = tag.getFirst(alan);
 								} catch (Exception e) {
-									continue;
+									deger = "";
 								}
-								if (deger != null && deger.trim().length() > 0) {
-									if (alan.equals(FieldKey.LYRICS) == false && alan.equals(FieldKey.TITLE) == false && alan.equals(FieldKey.ARTIST) == false && alan.equals(FieldKey.ALBUM_ARTIST) == false && alan.equals(FieldKey.ALBUM) == false) {
-										fieldGuncelleMap.put(alan, "");
+
+								if (deger != null) {
+									if (deger.trim().length() > 0) {
+										if (alan.equals(FieldKey.REMIXER) || alan.equals(FieldKey.CONDUCTOR)) {
+											fieldGuncelleMap.put(alan, "");
+										} else if (alan.equals(FieldKey.LYRICS) == false && alan.equals(FieldKey.LYRICIST) == false && alan.equals(FieldKey.TITLE) == false && alan.equals(FieldKey.ARTIST) == false && alan.equals(FieldKey.ALBUM_ARTIST) == false && alan.equals(FieldKey.ALBUM) == false) {
+											fieldGuncelleMap.put(alan, "");
+										}
 									}
 								}
 							}
@@ -637,19 +846,77 @@ public class M3UListApp {
 								if (sanatci.equals("") == false && sarkiAdi.equals("") == false) {
 									String lyrics = tag.getFirst(FieldKey.LYRICS);
 									if (lyrics == null || lyrics.trim().length() == 0) {
-										lyrics = searchLyricsOnline(sanatci, sarkiAdi);
-										if (lyrics.length() > 0)
-											fieldGuncelleMap.put(FieldKey.LYRICS, lyrics);
+										HashMap<FieldKey, String> sarkiMap = getSongUrl(oldStr, sanatci, sarkiAdi);
+										if (sarkiMap != null) {
+											if (sarkiMap.containsKey(FieldKey.LYRICS))
+												lyrics = sarkiMap.get(FieldKey.LYRICS);
+											if (lyrics != null && lyrics.length() > 0) {
+												fieldGuncelleMap.put(FieldKey.LYRICS, lyrics);
+												if (sarkiMap.containsKey(FieldKey.ALBUM)) {
+													String sarkiAlbum = sarkiMap.get(FieldKey.ALBUM);
+													if (sarkiAlbum.trim().equalsIgnoreCase(albumAdi) == false) {
+														fieldGuncelleMap.put(FieldKey.ALBUM, sarkiAlbum.trim());
+														albumAdi = sarkiAlbum.trim();
+													}
+
+												}
+											}
+											sarkiMap = null;
+										}
+									}
+									resimDosyaAdi = albumAdi != null && albumAdi.trim().length() > 0 ? oldStr.substring(0, oldStr.indexOf("-")) + "- " + albumAdi + ".jpg" : null;
+									resimDosya = resimDosyaAdi != null ? new File(resimDosyaAdi) : null;
+									dosyaVar = resimDosya != null && resimDosya.exists();
+
+									if (dosyaVar == false && albumAdi != null) {
+										resimDosya = null;
+										String searchQuery = (sanatci + " " + sarkiAdi).trim();
+										try {
+											String coverUrl = fetchCoverUrlFromItunes(searchQuery, albumAdi);
+											if (coverUrl != null)
+												downloadImage(coverUrl, resimDosyaAdi);
+											resimDosya = new File(resimDosyaAdi);
+										} catch (Exception e1) {
+										}
 									}
 								}
 							}
-							if (fieldGuncelleMap.isEmpty() == false || list != null) {
-								String str = oldStr + " --> ";
+							if (resimDosya != null) {
+								if (resimDosya.exists() == false)
+									resimDosya = null;
+								else if (list == null && (id3v2Tag == null || id3v2Tag.getAlbumImage() == null)) {
+									list = new ArrayList<Artwork>();
+									Artwork artwork = Artwork.createArtworkFromFile(resimDosya);
+									artwork.setDescription(resimDosya.getName()); // Dosya adını açıklama alanına kaydeder
+									tag.deleteArtworkField();
+									tag.setField(artwork);
+									audioFile.commit();
+									list.add(artwork);
+									dosyaVar = false;
+								}
+							}
+
+							if (fieldGuncelleMap.isEmpty() == false || ((list != null || resimDosya != null) && dosyaVar == false)) {
+								String str = oldStr + " --> ", enter = "";
+
+								if (contentLRC != null) {
+									String fileName = oldStr.substring(0, oldStr.lastIndexOf(".")) + ".lrc";
+									File sozDosyasi = new File(fileName);
+									if (sozDosyasi.exists())
+										sozDosyasi.delete();
+									fieldGuncelleMap.put(FieldKey.LYRICS, contentLRC);
+									Util.fileWrite(contentLRC, fileName);
+									// enter = "\n";
+									// str += enter + sozDosyasi.getName() + " şarkı sözü dosyası oluşturuldu.";
+								}
+								if (resimDosya != null && dosyaVar == false) {
+									str += enter + resimDosya.getName() + " resimi yazıldı.";
+									enter = "\n";
+								}
 								for (Iterator iterator = fieldGuncelleMap.keySet().iterator(); iterator.hasNext();) {
 									FieldKey fieldKey = (FieldKey) iterator.next();
-
 									String deger = fieldGuncelleMap.get(fieldKey);
-									if (fieldKey.equals(FieldKey.COMMENT) || fieldKey.equals(FieldKey.COVER_ART) || fieldKey.equals(FieldKey.DISC_NO) || fieldKey.equals(FieldKey.DISC_TOTAL))
+									if (fieldKey.equals(FieldKey.COMMENT) || fieldKey.equals(FieldKey.COVER_ART))
 										tag.deleteField(fieldKey);
 									else {
 										if (deger.length() > 0) {
@@ -657,7 +924,6 @@ public class M3UListApp {
 												tag.createField(fieldKey, "");
 										}
 										try {
-
 											tag.setField(fieldKey, deger);
 
 										} catch (Exception e) {
@@ -665,10 +931,13 @@ public class M3UListApp {
 										}
 
 									}
-
-									str += "\n" + fieldKey.name() + " = '" + deger + "'";
+									if (fieldKey.equals(FieldKey.LYRICS) == false) {
+										enter = "\n";
+										str += enter + fieldKey.name() + " = '" + deger + "'";
+									} else
+										str += enter + "Şarkı sözü" + (contentLRC != null ? " dosyası" : "") + " yazıldı.";
 								}
-								if (list != null)
+								if (resimDosya == null && list != null)
 									tag.deleteArtworkField();
 								audioFile.commit();
 								System.out.println(str);
@@ -678,24 +947,19 @@ public class M3UListApp {
 							}
 
 						}
-					} catch (InvalidAudioFrameException e2) {
-
-						// Jaudiotagger ses karelerini bulamadı ama dosya aslında çalınabilir olabilir.
-						// sb.append("Başlık bulunamadı (Dosya yapısı standart dışı) : " + oldStr + "\n");
-						// Buraya alternatif bir okuma yöntemi koyabilir veya dosyayı "Bozuklar" listesine ekleyebilirsiniz.
 
 					} catch (Exception e2) {
 						sb.append(e2 + "\n");
 					}
-					Mp3File mp3file = null;
+
 					if (audioFile == null) {
 						try {
-							mp3file = new Mp3File(mp3File.getAbsolutePath(), 8192, false);
-							if (mp3file.hasId3v2Tag()) {
-								ID3v2 id3v2Tag = mp3file.getId3v2Tag();
 
+							if (id3v2Tag != null) {
+								String lyrics = id3v2Tag.getLyrics() != null ? id3v2Tag.getLyrics().trim() : "";
 								sanatci = id3v2Tag.getArtist() != null ? id3v2Tag.getArtist().trim() : "";
 								sarkiAdi = id3v2Tag.getTitle() != null ? id3v2Tag.getTitle().trim() : "";
+								albumAdi = id3v2Tag.getAlbum() != null ? id3v2Tag.getAlbum().trim() : "";
 								if (id3v2Tag.getAlbumImage() != null)
 									fieldGuncelleMap.put(FieldKey.COVER_ART, id3v2Tag.getAlbumImageMimeType());
 								if (sanatci.equals("") || sarkiAdi.equals("")) {
@@ -725,12 +989,53 @@ public class M3UListApp {
 								}
 								if (sarkiAdi.equals("") == false) {
 									String album = id3v2Tag.getAlbum() != null ? id3v2Tag.getAlbum().trim() : "";
-									if (album.trim().equals(""))
+									if (album.trim().equals("")) {
 										fieldGuncelleMap.put(FieldKey.ALBUM, sarkiAdi);
-								}
+										albumAdi = sarkiAdi;
+									} else
+										albumAdi = album;
 
-								if (fieldGuncelleMap.isEmpty() == false) {
-									String str = oldStr + " --> ";
+								}
+								if (lyrics == null || lyrics.trim().length() == 0) {
+									HashMap<FieldKey, String> sarkiMap = getSongUrl(oldStr, sanatci, sarkiAdi);
+									if (sarkiMap != null) {
+										if (sarkiMap.containsKey(FieldKey.LYRICS))
+											lyrics = sarkiMap.get(FieldKey.LYRICS);
+										if (lyrics != null && lyrics.length() > 0) {
+											fieldGuncelleMap.put(FieldKey.LYRICS, lyrics);
+											if (sarkiMap.containsKey(FieldKey.ALBUM)) {
+												String sarkiAlbum = sarkiMap.get(FieldKey.ALBUM);
+												if (sarkiAlbum.trim().equalsIgnoreCase(albumAdi) == false) {
+													albumAdi = sarkiAlbum.trim();
+													fieldGuncelleMap.put(FieldKey.ALBUM, sarkiAlbum.trim());
+												}
+											}
+										}
+										sarkiMap = null;
+									}
+								}
+								resimDosyaAdi = albumAdi != null && albumAdi.trim().length() > 0 ? oldStr.substring(0, oldStr.indexOf("-")) + "- " + albumAdi + ".jpg" : null;
+								resimDosya = resimDosyaAdi != null ? new File(resimDosyaAdi) : null;
+								dosyaVar = resimDosya != null && resimDosya.exists();
+								if (dosyaVar == false && albumAdi != null) {
+									resimDosya = null;
+									String searchQuery = (sanatci + " " + sarkiAdi).trim();
+									try {
+										String coverUrl = fetchCoverUrlFromItunes(searchQuery, albumAdi);
+										if (coverUrl != null)
+											downloadImage(coverUrl, resimDosyaAdi);
+										resimDosya = new File(resimDosyaAdi);
+									} catch (Exception e1) {
+									}
+								}
+								if (resimDosya != null && resimDosya.exists() == false)
+									resimDosya = null;
+								if (fieldGuncelleMap.isEmpty() == false || (resimDosya != null && dosyaVar == false)) {
+									String str = oldStr + " --> ", enter = "";
+									if (resimDosya != null && dosyaVar == false) {
+										enter = "\n";
+										str += enter + resimDosya.getName() + " resimi yazıldı.";
+									}
 									for (Iterator iterator = fieldGuncelleMap.keySet().iterator(); iterator.hasNext();) {
 										FieldKey fieldKey = (FieldKey) iterator.next();
 										String deger = fieldGuncelleMap.get(fieldKey);
@@ -745,9 +1050,15 @@ public class M3UListApp {
 												id3v2Tag.setArtist(deger);
 											else if (fieldKey.equals(FieldKey.ALBUM_ARTIST))
 												id3v2Tag.setAlbumArtist(deger);
+											else if (fieldKey.equals(FieldKey.LYRICS))
+												id3v2Tag.setLyrics(deger);
 										}
 
-										str += "\n" + fieldKey.name() + " = '" + deger + "'";
+										if (fieldKey.equals(FieldKey.LYRICS) == false) {
+											enter = "\n";
+											str += enter + fieldKey.name() + " = '" + deger + "'";
+										} else
+											str += enter + "Şarkı sözü yazıldı.";
 									}
 									String tempPath = mp3File.getAbsolutePath() + ".tmp";
 									mp3file.save(tempPath);
@@ -766,18 +1077,15 @@ public class M3UListApp {
 
 							}
 						} catch (Exception e) {
-							// TODO Auto-generated catch block
 							sb.append(e.getMessage() + " --> " + oldStr + "\n");
 						}
 					}
-					if (audioFile != null || mp3file != null)
+					if (audioFile != null || mp3file != null) {
 						if (dosyaAdi.equals(mp3Adi) == false) {
-
 							String str = oldStr + " --> " + dosyaAdi;
 							sb.append(str + "\n");
-							// System.err.println(str);
-
 						}
+					}
 				}
 			}
 		}
