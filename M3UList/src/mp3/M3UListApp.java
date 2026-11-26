@@ -70,9 +70,9 @@ public class M3UListApp {
 		myFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 		myFrame.setLocationRelativeTo(null);
 		final JFileChooser chooser = new JFileChooser(rootStr);
-		final JButton btn = new JButton("Çalma Listesi seç");
+		final JButton btn = new JButton("Ã‡alma Listesi seÃ§");
 		final JFileChooser chooser1 = new JFileChooser(rootStr);
-		final JButton btn1 = new JButton("Mp3 Klasör kontrol");
+		final JButton btn1 = new JButton("Mp3 KlasÃ¶r kontrol");
 		final JCheckBox dosyaKontrol = new JCheckBox();
 		final JLabel baslik = new JLabel("Dosya Kontrol");
 		final JTextArea textArea = new JTextArea();
@@ -88,14 +88,14 @@ public class M3UListApp {
 		scrollPane.setVisible(true);
 		myFrame.setTitle("Mp3 Liste Kontrol");
 		myFrame.setSize(800, 600);
-		chooser.setDialogTitle("Dosya Seç");
+		chooser.setDialogTitle("Dosya SeÃ§");
 		chooser.setMultiSelectionEnabled(false);
 		chooser.setFileFilter(new FileNameExtensionFilter("MP3 List Dosya", "m3u8"));
 		chooser.setLocale(Util.TR_LOCALE);
-		chooser.setApproveButtonText("Seç");
-		chooser1.setDialogTitle("Klasör Seç");
+		chooser.setApproveButtonText("SeÃ§");
+		chooser1.setDialogTitle("KlasÃ¶r SeÃ§");
 		chooser1.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-		chooser1.setApproveButtonText("Klasör Seç");
+		chooser1.setApproveButtonText("KlasÃ¶r SeÃ§");
 
 		Container cp = myFrame.getContentPane();
 		cp.add(baslik);
@@ -223,9 +223,6 @@ public class M3UListApp {
 											if (tag != null) {
 												String sarkiAdi = tag.getFirst(FieldKey.TITLE);
 												String sanatci = tag.getFirst(FieldKey.ARTIST);
-												// String album = tag.getFirst(FieldKey.ALBUM);
-												// String yil = tag.getFirst(FieldKey.YEAR);
-												// String janr = tag.getFirst(FieldKey.GENRE);
 												dosyaAdi = sanatci + " - " + sarkiAdi;
 											}
 										} catch (Exception e1) {
@@ -282,7 +279,7 @@ public class M3UListApp {
 								int sira = 0;
 								maxAdet = 0;
 
-								System.out.println("iþlem Adet : " + islemAdet + " " + new Date() + "\n");
+								System.out.println("Ä°ÅŸlem Adet : " + islemAdet + " " + new Date() + "\n");
 
 								for (Liste liste : listOrj) {
 									liste.setNumValue(sira);
@@ -436,7 +433,7 @@ public class M3UListApp {
 									devam = false;
 							} catch (Exception e2) {
 								e2.printStackTrace();
-								System.err.println("iþlem Adet : " + islemAdet + " " + new Date() + "\n" + e2);
+								System.err.println("Ä°ÅŸlem Adet : " + islemAdet + " " + new Date() + "\n" + e2);
 							}
 							if (degisti == false || farkVar || islemAdet > 50) {
 								sb = new StringBuffer();
@@ -478,7 +475,7 @@ public class M3UListApp {
 
 									devam = !txt.exists();
 									if (devam == false) {
-										System.out.println(fileName + " oluþtu.");
+										System.out.println(fileName + " oluÅŸtu.");
 										JOptionPane.showMessageDialog(null, fileName);
 									}
 								}
@@ -558,7 +555,7 @@ public class M3UListApp {
 					if (line.indexOf(" .") > 0 || line.indexOf("  ") > 0 || (line.indexOf("-") > 0 && line.indexOf("-") == line.lastIndexOf("-"))) {
 						if (line.indexOf(" .") > 0) {
 							line = Util.replaceAllManuel(oldStr, " .", ".");
-							// System.err.println(line + " boþluk at");
+							// System.err.println(line + " boï¿½luk at");
 						}
 
 						if (line.indexOf("-") > 0 && line.indexOf("-") == line.lastIndexOf("-"))
@@ -566,7 +563,7 @@ public class M3UListApp {
 						while (line.indexOf("  ") > 0)
 							line = line.replaceAll("  ", " ");
 						if (line.equals(oldStr) == false) {
-							System.err.println(mp3File.getAbsolutePath() + " boþluk " + line + " düzenlendi!");
+							System.err.println(mp3File.getAbsolutePath() + " boÅŸluk " + line + " dÃ¼zenlendi!");
 							mp3File.renameTo(new File(line));
 							mp3File = new File(line);
 						}
@@ -759,7 +756,7 @@ public class M3UListApp {
 										if (tempFile.renameTo(mp3File)) {
 											System.out.println(str);
 										} else {
-											System.err.println("Hata: Geçici dosya adý orijinal dosya adýyla deðiþtirilemedi.");
+											System.err.println("Hata: GeÃ§ici dosya adÄ± orijinal dosya adÄ±yla deÄŸiÅŸtirilemedi.");
 										}
 									}
 
