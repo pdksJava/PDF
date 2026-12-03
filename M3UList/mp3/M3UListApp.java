@@ -56,8 +56,11 @@ public class M3UListApp {
 	static Boolean sozAdresiAcik = null;
 	static Gson gson = new Gson();
 	static File resimDosya = null;
+	static Logger JAUDIOTAGGER_LOGGER = Logger.getLogger("org.jaudiotagger");
+	static Logger MPATRIC_LOGGER = Logger.getLogger("com.mpatric.mp3agic");
 
 	public static void main(String[] args) {
+
 		File[] roots = File.listRoots();
 		String rootStr = "";
 		for (int i = 0; i < roots.length; i++) {
@@ -68,8 +71,8 @@ public class M3UListApp {
 		}
 		System.setProperty("https.protocols", "TLSv1.2");
 		System.setProperty("jdk.tls.client.protocols", "TLSv1.2");
-		Logger.getLogger("com.mpatric.mp3agic").setLevel(Level.OFF);
-		Logger.getLogger("org.jaudiotagger").setLevel(Level.OFF);
+		MPATRIC_LOGGER.setLevel(Level.OFF);
+		JAUDIOTAGGER_LOGGER.setLevel(Level.OFF);
 		final JFrame myFrame = new JFrame();
 		myFrame.setLayout(null);
 		myFrame.setTitle("Mp3 Liste Kontrol");
@@ -540,7 +543,8 @@ public class M3UListApp {
 			}
 		}
 
-		// JSON yanıtından artworkUrl100 alanını çek ve 600x600 yüksek çözünürlüğe çevir
+		// JSON yanıtından artworkUrl100 alanını çek ve 600x600 yüksek
+		// çözünürlüğe çevir
 		LinkedHashMap<String, Object> map = gson.fromJson(response.toString(), LinkedHashMap.class);
 		if (map != null && map.containsKey("data")) {
 			List<LinkedTreeMap> list = (ArrayList<LinkedTreeMap>) map.get("data");
@@ -596,11 +600,13 @@ public class M3UListApp {
 		if (text == null || text.isEmpty()) {
 			return "";
 		}
-		// Metin ISO-8859-1 sınırları içindeyse ve bozuk UTF-8 bayt dizisi içeriyorsa düzelt
+		// Metin ISO-8859-1 sınırları içindeyse ve bozuk UTF-8 bayt dizisi
+		// içeriyorsa düzelt
 		byte[] isoBytes = text.getBytes(StandardCharsets.ISO_8859_1);
 		String reconstructed = new String(isoBytes, StandardCharsets.UTF_8);
 
-		// Eğer ISO-8859-1 -> UTF-8 dönüşümü bozuk karakter () üretmediyse ve orijinalden farklıysa düzeltilmiş halini döndür
+		// Eğer ISO-8859-1 -> UTF-8 dönüşümü bozuk karakter () üretmediyse ve
+		// orijinalden farklıysa düzeltilmiş halini döndür
 		if (!reconstructed.contains("\uFFFD") && !reconstructed.equals(text)) {
 			// text = reconstructed;
 		}
@@ -887,7 +893,11 @@ public class M3UListApp {
 								else if (list == null && (id3v2Tag == null || id3v2Tag.getAlbumImage() == null)) {
 									list = new ArrayList<Artwork>();
 									Artwork artwork = Artwork.createArtworkFromFile(resimDosya);
-									artwork.setDescription(resimDosya.getName()); // Dosya adını açıklama alanına kaydeder
+									artwork.setDescription(resimDosya.getName()); // Dosya
+																					// adını
+																					// açıklama
+																					// alanına
+																					// kaydeder
 									tag.deleteArtworkField();
 									tag.setField(artwork);
 									audioFile.commit();
@@ -907,7 +917,8 @@ public class M3UListApp {
 									fieldGuncelleMap.put(FieldKey.LYRICS, contentLRC);
 									Util.fileWrite(contentLRC, fileName);
 									// enter = "\n";
-									// str += enter + sozDosyasi.getName() + " şarkı sözü dosyası oluşturuldu.";
+									// str += enter + sozDosyasi.getName() +
+									// " şarkı sözü dosyası oluşturuldu.";
 								}
 								if (resimDosya != null && dosyaVar == false) {
 									str += enter + resimDosya.getName() + " resimi yazıldı.";
